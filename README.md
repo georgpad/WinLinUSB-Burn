@@ -41,6 +41,10 @@ the release PR to create the version tag and GitHub release; this builds the
 Debian package on Ubuntu 24.04 and the AppImage on Ubuntu 22.04, then attaches
 both packages and a source archive. A `v*` tag can still be pushed manually to
 build and publish a release.
+The workflow's manual bump input overrides the version for a release detected
+from commit history; it does not create a release when there are no releasable
+commits. To force a release without one, include a `Release-As: x.y.z` footer in
+a commit merged to `main`.
 
 Launch the GUI with `winlinusb-burn [IMAGE.iso]` or the command-line interface with
 `winlinusb-burn-cli`.
