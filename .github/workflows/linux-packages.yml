@@ -1,0 +1,93 @@
+name: Linux packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils python3-pyqt6
+      - name: Build Debian package
+        run: packaging/build-deb.sh
+      - name: Validate Debian package
+        run: |
+          desktop-file-validate packaging/winlinusb-burn.desktop
+          dpkg-deb --info dist/*.deb
+      - name: Upload Debian package
+        uses: actions/upload-artifact@v4
+        with:
+          name: winlinusb-burn-deb
+          path: dist/*.deb
+          if-no-files-found: error
+
+  build-appimage:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils
+          curl -fL --retry 2 \
+            https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage \
+            -o "$RUNNER_TEMP/appimagetool"
+          chmod 0755 "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+      - name: Build AppImage
+        run: |
+          python -m pip install -r packaging/appimage-requirements.txt
+          packaging/build-appimage.sh
+      - name: Archive release source
+        run: |
+          VERSION=$(PYTHONPATH=. python -c 'from winlinusb_burn import __version__; print(__version__)')
+          git archive --format=tar.gz --prefix="WinLinUSB-Burn-${VERSION}/" \
+            -o "dist/WinLinUSB-Burn-${VERSION}-source.tar.gz" "$GITHUB_SHA"
+      - name: Validate AppImage
+        run: |
+          desktop-file-validate packaging/winlinusb-burn.desktop
+          file dist/*.AppImage
+      - name: Upload AppImage and source
+        uses: actions/upload-artifact@v4
+        with:
+          name: winlinusb-burn-appimage
+          path: |
+            dist/*.AppImage
+            dist/*-source.tar.gz
+          if-no-files-found: error
+
+  publish-release:
+    if: startsWith(github.ref, 'refs/tags/')
+    needs: [build-deb, build-appimage]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download release assets
+        uses: actions/download-artifact@v4
+        with:
+          pattern: winlinusb-burn-*
+          path: dist
+          merge-multiple: true
+      - name: Attach packages to GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.deb dist/*.AppImage dist/*-source.tar.gz --clobber

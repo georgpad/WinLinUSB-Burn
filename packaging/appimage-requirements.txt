@@ -1,0 +1,2 @@
+PyInstaller>=6.8
+PyQt6>=6.7
