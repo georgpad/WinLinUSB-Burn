@@ -38,6 +38,13 @@ to a GitHub release.
 Launch the GUI with `winlinusb-burn [IMAGE.iso]` or the command-line interface with
 `winlinusb-burn-cli`.
 
+## Contributing
+
+Open pull requests against `develop`; `main` is the release branch. Both
+branches require pull requests and one approval for outside contributions.
+Repository administrators can bypass the approval requirement on a pull
+request, but direct pushes and force pushes remain blocked.
+
 ## Licensing
 
 WinLinUSB-Burn's original code and artwork are licensed under Apache-2.0. The
