@@ -24,11 +24,12 @@ python3 -m pip install -r packaging/appimage-requirements.txt
 packaging/build-appimage.sh
 ```
 
-The AppImage is written to `dist/`. For a broadly compatible binary, build on
+The AppImage is written to `dist/`. For a broadly compatible AppImage, build on
 Ubuntu 22.04 or an older supported Linux release. It bundles the Python GUI
 runtime; the host still needs system utilities such as `lsblk` and `pkexec` for
-USB writing. Pushing a `v*` tag also builds both packages on Ubuntu 22.04 and
-attaches both packages and a source archive to a GitHub release.
+USB writing. Pushing a `v*` tag builds the Debian package on Ubuntu 24.04 and
+the AppImage on Ubuntu 22.04, then attaches both packages and a source archive
+to a GitHub release.
 
 Launch the GUI with `winlinusb-burn [IMAGE.iso]` or the command-line interface with
 `winlinusb-burn-cli`.
