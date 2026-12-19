@@ -17,6 +17,18 @@ python3 -c 'import PyInstaller, PyQt6' 2>/dev/null || {
 STAGE=$(mktemp -d)
 trap 'rm -rf "$STAGE"' EXIT
 APPDIR="$STAGE/AppDir"
+RUNTIME="$STAGE/runtime-x86_64"
+curl -fL --retry 2 \
+    https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64 \
+    -o "$RUNTIME"
+chmod 0755 "$RUNTIME"
+RUNTIME_REVISION=$("$RUNTIME" --appimage-version 2>&1 |
+    sed -n 's|^AppImage runtime version: https://github.com/AppImage/type2-runtime/commit/||p')
+if [ -z "$RUNTIME_REVISION" ]; then
+    echo "Could not determine the AppImage type-2 runtime revision." >&2
+    exit 1
+fi
+
 mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/lib/winlinusb-burn/source" \
     "$APPDIR/usr/share/icons/hicolor/scalable/apps" \
     "$APPDIR/usr/share/doc/winlinusb-burn/licenses"
@@ -44,15 +56,6 @@ exec "$HERE/usr/bin/WinLinUSB-Burn" "$@"
 EOF
 chmod 0755 "$APPDIR/AppRun"
 
-PROBE="$STAGE/WinLinUSB-Burn-runtime-probe.AppImage"
-ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" "$APPDIR" "$PROBE"
-RUNTIME_REVISION=$("$PROBE" --appimage-version 2>&1 |
-    sed -n 's|^AppImage runtime version: https://github.com/AppImage/type2-runtime/commit/||p')
-if [ -z "$RUNTIME_REVISION" ]; then
-    echo "Could not determine the AppImage type-2 runtime revision from the generated probe." >&2
-    exit 1
-fi
-
 PYTHON_VERSION=$(python3 -c 'import sys; print(".".join(map(str, sys.version_info[:3])))')
 curl -fL --retry 2 \
     "https://raw.githubusercontent.com/python/cpython/v${PYTHON_VERSION}/LICENSE" \
@@ -66,7 +69,7 @@ python3 "$ROOT/packaging/copy_runtime_licenses.py" \
 
 mkdir -p "$OUT"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 \
-    "$APPIMAGETOOL" "$APPDIR" "$OUT/WinLinUSB-Burn-${VERSION}-x86_64.AppImage"
+    "$APPIMAGETOOL" --runtime-file "$RUNTIME" "$APPDIR" "$OUT/WinLinUSB-Burn-${VERSION}-x86_64.AppImage"
 BUILT_RUNTIME_REVISION=$("$OUT/WinLinUSB-Burn-${VERSION}-x86_64.AppImage" --appimage-version 2>&1 |
     sed -n 's|^AppImage runtime version: https://github.com/AppImage/type2-runtime/commit/||p')
 if [ "$BUILT_RUNTIME_REVISION" != "$RUNTIME_REVISION" ]; then
