@@ -9,12 +9,6 @@ command -v "$APPIMAGETOOL" >/dev/null 2>&1 || {
     echo "appimagetool is required (or set APPIMAGETOOL to its path)." >&2
     exit 1
 }
-RUNTIME_REVISION=$(APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --appimage-version 2>&1 |
-    sed -n 's|^AppImage runtime version: https://github.com/AppImage/type2-runtime/commit/||p')
-if [ -z "$RUNTIME_REVISION" ]; then
-    echo "Could not determine the AppImage type-2 runtime revision from appimagetool." >&2
-    exit 1
-fi
 python3 -c 'import PyInstaller, PyQt6' 2>/dev/null || {
     echo "Install the AppImage build requirements: python3 -m pip install -r packaging/appimage-requirements.txt" >&2
     exit 1
@@ -37,16 +31,6 @@ cp -a "$ROOT/winlinusb_burn" "$APPDIR/usr/lib/winlinusb-burn/source/"
 find "$APPDIR/usr/lib/winlinusb-burn/source" -type d -name __pycache__ -prune -exec rm -rf {} +
 cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/README.md" "$ROOT/packaging/THIRD_PARTY_NOTICES.md" \
     "$APPDIR/usr/share/doc/winlinusb-burn/"
-PYTHON_VERSION=$(python3 -c 'import sys; print(".".join(map(str, sys.version_info[:3])))')
-curl -fL --retry 2 \
-    "https://raw.githubusercontent.com/python/cpython/v${PYTHON_VERSION}/LICENSE" \
-    -o "$STAGE/Python-PSF-License.txt"
-python3 "$ROOT/packaging/copy_runtime_licenses.py" \
-    --format appimage \
-    --output "$APPDIR/usr/share/doc/winlinusb-burn/licenses" \
-    --python-license "$STAGE/Python-PSF-License.txt" \
-    --app-root "$APPDIR/usr/bin/_internal" \
-    --runtime-revision "$RUNTIME_REVISION"
 cp "$ROOT/packaging/winlinusb-burn.desktop" "$APPDIR/winlinusb-burn.desktop"
 cp "$ROOT/winlinusb_burn/data/winlinusb-burn.svg" "$APPDIR/winlinusb-burn.svg"
 cp "$ROOT/winlinusb_burn/data/winlinusb-burn.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/winlinusb-burn.svg"
@@ -59,6 +43,26 @@ export PATH="$HERE/usr/bin:$PATH"
 exec "$HERE/usr/bin/WinLinUSB-Burn" "$@"
 EOF
 chmod 0755 "$APPDIR/AppRun"
+
+PROBE="$STAGE/WinLinUSB-Burn-runtime-probe.AppImage"
+ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" "$APPDIR" "$PROBE"
+RUNTIME_REVISION=$(APPIMAGE_EXTRACT_AND_RUN=1 "$PROBE" --appimage-version 2>&1 |
+    sed -n 's|^AppImage runtime version: https://github.com/AppImage/type2-runtime/commit/||p')
+if [ -z "$RUNTIME_REVISION" ]; then
+    echo "Could not determine the AppImage type-2 runtime revision from the generated probe." >&2
+    exit 1
+fi
+
+PYTHON_VERSION=$(python3 -c 'import sys; print(".".join(map(str, sys.version_info[:3])))')
+curl -fL --retry 2 \
+    "https://raw.githubusercontent.com/python/cpython/v${PYTHON_VERSION}/LICENSE" \
+    -o "$STAGE/Python-PSF-License.txt"
+python3 "$ROOT/packaging/copy_runtime_licenses.py" \
+    --format appimage \
+    --output "$APPDIR/usr/share/doc/winlinusb-burn/licenses" \
+    --python-license "$STAGE/Python-PSF-License.txt" \
+    --app-root "$APPDIR/usr/bin/_internal" \
+    --runtime-revision "$RUNTIME_REVISION"
 
 mkdir -p "$OUT"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 \
