@@ -31,9 +31,16 @@ packaging/build-appimage.sh
 The AppImage is written to `dist/`. For a broadly compatible AppImage, build on
 Ubuntu 22.04 or an older supported Linux release. It bundles the Python GUI
 runtime; the host still needs system utilities such as `lsblk` and `pkexec` for
-USB writing. Pushing a `v*` tag builds the Debian package on Ubuntu 24.04 and
-the AppImage on Ubuntu 22.04, then attaches both packages and a source archive
-to a GitHub release.
+USB writing.
+
+After changes are promoted to `main`, Release Please opens or updates a release
+PR based on Conventional Commit messages. `feat:` triggers a minor release,
+`fix:` or `perf:` a patch release, and `!` or `BREAKING CHANGE` a major release.
+Docs, chores, CI, tests, and styles do not trigger a release. Review and merge
+the release PR to create the version tag and GitHub release; this builds the
+Debian package on Ubuntu 24.04 and the AppImage on Ubuntu 22.04, then attaches
+both packages and a source archive. A `v*` tag can still be pushed manually to
+build and publish a release.
 
 Launch the GUI with `winlinusb-burn [IMAGE.iso]` or the command-line interface with
 `winlinusb-burn-cli`.
@@ -44,6 +51,12 @@ Open pull requests against `develop`; `main` is the release branch. Both
 branches require pull requests and one approval for outside contributions.
 Repository administrators can bypass the approval requirement on a pull
 request, but direct pushes and force pushes remain blocked.
+
+Use Conventional Commit titles for PRs: `feat:` for features, `fix:` for fixes
+(including security fixes), `docs:` for documentation, and `!` or
+`BREAKING CHANGE` for breaking changes. Release Please uses the commits merged
+into `main` to determine the version bump; changes merged only into `develop`
+do not release until they are promoted.
 
 ## Licensing
 

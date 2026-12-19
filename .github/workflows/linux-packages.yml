@@ -1,19 +1,136 @@
-name: Linux packages
+name: Linux packages and releases
 
 on:
-  workflow_dispatch:
+  pull_request:
+    branches:
+      - main
+      - develop
   push:
+    branches:
+      - main
     tags:
       - "v*"
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Force a SemVer bump, or auto-detect from Conventional Commits"
+        type: choice
+        default: auto
+        options:
+          - auto
+          - patch
+          - minor
+          - major
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  build-deb:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Check Python syntax
+        run: python -m compileall -q winlinusb_burn packaging
+      - name: Check packaging shell syntax
+        run: sh -n packaging/build-deb.sh packaging/build-appimage.sh
+
+  prepare_manual_bump:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    outputs:
+      release_as: ${{ steps.version.outputs.release_as }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Calculate manual release version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          set -euo pipefail
+          if [ "$BUMP" = "auto" ]; then
+            echo "release_as=" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          LAST_TAG=$(git tag --list 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n 1)
+          if [ -n "$LAST_TAG" ]; then
+            CURRENT_VERSION=${LAST_TAG#v}
+          else
+            CURRENT_VERSION=$(python3 -c 'import json; print(json.load(open(".release-please-manifest.json"))["."])')
+          fi
+          python3 - "$BUMP" "$CURRENT_VERSION" "$GITHUB_OUTPUT" <<'PY'
+          import re
+          import sys
+
+          bump, current, output = sys.argv[1:]
+          match = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", current)
+          if match is None:
+              raise SystemExit(f"Unsupported current version: {current}")
+          major, minor, patch = map(int, match.groups())
+          if bump == "major":
+              major, minor, patch = major + 1, 0, 0
+          elif bump == "minor":
+              major, minor, patch = major, minor + 1, 0
+          elif bump == "patch":
+              major, minor, patch = major, minor, patch + 1
+          else:
+              raise SystemExit(f"Unsupported bump type: {bump}")
+          with open(output, "a", encoding="utf-8") as github_output:
+              github_output.write(f"release_as={major}.{minor}.{patch}\n")
+          PY
+
+  release:
+    needs:
+      - validate
+      - prepare_manual_bump
+    if: >-
+      always() &&
+      needs.validate.result == 'success' &&
+      (needs.prepare_manual_bump.result == 'success' || needs.prepare_manual_bump.result == 'skipped') &&
+      (
+        (github.event_name == 'push' && github.ref == 'refs/heads/main') ||
+        github.event_name == 'workflow_dispatch'
+      )
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release_please.outputs.release_created }}
+      tag_name: ${{ steps.release_please.outputs.tag_name }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release_please
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+          target-branch: main
+          release-as: ${{ needs.prepare_manual_bump.outputs.release_as }}
+
+  build_deb:
+    needs:
+      - validate
+      - release
+    if: >-
+      always() &&
+      needs.validate.result == 'success' &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+        needs.release.outputs.release_created == 'true'
+      )
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag_name || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
@@ -34,10 +151,22 @@ jobs:
           path: dist/*.deb
           if-no-files-found: error
 
-  build-appimage:
+  build_appimage:
+    needs:
+      - validate
+      - release
+    if: >-
+      always() &&
+      needs.validate.result == 'success' &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+        needs.release.outputs.release_created == 'true'
+      )
     runs-on: ubuntu-22.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.release.outputs.tag_name || github.ref }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
@@ -58,7 +187,7 @@ jobs:
         run: |
           VERSION=$(PYTHONPATH=. python -c 'from winlinusb_burn import __version__; print(__version__)')
           git archive --format=tar.gz --prefix="WinLinUSB-Burn-${VERSION}/" \
-            -o "dist/WinLinUSB-Burn-${VERSION}-source.tar.gz" "$GITHUB_SHA"
+            -o "dist/WinLinUSB-Burn-${VERSION}-source.tar.gz" HEAD
       - name: Validate AppImage
         run: |
           desktop-file-validate packaging/winlinusb-burn.desktop
@@ -72,10 +201,22 @@ jobs:
             dist/*-source.tar.gz
           if-no-files-found: error
 
-  publish-release:
-    if: startsWith(github.ref, 'refs/tags/')
-    needs: [build-deb, build-appimage]
+  publish_release:
+    needs:
+      - release
+      - build_deb
+      - build_appimage
+    if: >-
+      always() &&
+      (
+        (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+        needs.release.outputs.release_created == 'true'
+      ) &&
+      needs.build_deb.result == 'success' &&
+      needs.build_appimage.result == 'success'
     runs-on: ubuntu-24.04
+    permissions:
+      contents: write
     steps:
       - name: Download release assets
         uses: actions/download-artifact@v4
@@ -87,7 +228,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ needs.release.outputs.tag_name || github.ref_name }}
         run: |
-          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
-            || gh release create "$GITHUB_REF_NAME" --generate-notes
-          gh release upload "$GITHUB_REF_NAME" dist/*.deb dist/*.AppImage dist/*-source.tar.gz --clobber
+          gh release view "$RELEASE_TAG" >/dev/null 2>&1 \
+            || gh release create "$RELEASE_TAG" --generate-notes
+          gh release upload "$RELEASE_TAG" dist/*.deb dist/*.AppImage dist/*-source.tar.gz --clobber
