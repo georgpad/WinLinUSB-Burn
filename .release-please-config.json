@@ -1,0 +1,12 @@
+{
+  "bootstrap-sha": "b2e13d0725571f6f7e90d828e3c6c21ea2fae8bb",
+  "release-type": "python",
+  "include-component-in-tag": false,
+  "packages": {
+    ".": {
+      "component": "winlinusb_burn",
+      "release-type": "python",
+      "include-component-in-tag": false
+    }
+  }
+}

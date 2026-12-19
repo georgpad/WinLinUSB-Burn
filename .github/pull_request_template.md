@@ -1,5 +1,5 @@
 ## Summary
-<!-- Describe what this PR changes and why. -->
+<!-- Describe what this PR changes and why. Use a Conventional Commit title (feat:, fix:, docs:, etc.); use ! or BREAKING CHANGE for a major change. -->
 
 ## Affected Components
 - [ ] `winlinusb_burn/gui/` (desktop interface and background workers)
@@ -10,7 +10,7 @@
 - [ ] `.github/`, docs, or project metadata
 
 ## Release Impact
-<!-- Releases are published by pushing a v* tag; the maintainer chooses the version. -->
+<!-- Select the expected impact for reviewers. Automation derives the actual bump from Conventional Commits merged into main, not these checkboxes. -->
 - [ ] No release needed
 - [ ] Patch-level fix or packaging update
 - [ ] Minor feature
