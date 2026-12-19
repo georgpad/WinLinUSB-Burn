@@ -52,9 +52,10 @@ Launch the GUI with `winlinusb-burn [IMAGE.iso]` or the command-line interface w
 ## Contributing
 
 Open pull requests against `develop`; `main` is the release branch. Both
-branches require pull requests and one approval for outside contributions.
-Repository administrators can bypass the approval requirement on a pull
-request, but direct pushes and force pushes remain blocked.
+branches require pull requests and one approval. `@georgpad` is the sole code
+owner and must approve changes before they can be merged. Repository
+administrators can bypass the approval requirement through a pull request, but
+direct pushes and force pushes remain blocked.
 
 Use Conventional Commit titles for PRs: `feat:` for features, `fix:` for fixes
 (including security fixes), `docs:` for documentation, and `!` or
