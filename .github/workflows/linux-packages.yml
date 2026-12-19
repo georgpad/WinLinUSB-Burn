@@ -110,7 +110,7 @@ jobs:
       - uses: googleapis/release-please-action@v4
         id: release_please
         with:
-          config-file: release-please-config.json
+          config-file: .release-please-config.json
           manifest-file: .release-please-manifest.json
           target-branch: main
           release-as: ${{ needs.prepare_manual_bump.outputs.release_as }}
