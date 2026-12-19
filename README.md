@@ -1,2 +1,47 @@
-# ISO-Forge
-Universal application to write ISO images to USB inclusing Windows
+# WinLinUSB-Burn
+
+WinLinUSB-Burn creates bootable USB drives from Linux and Windows ISO images.
+
+## Linux packages
+
+Build a Debian package with:
+
+```sh
+sudo apt install python3-pyqt6 python3-pyqt6.sip
+packaging/build-deb.sh
+```
+
+The `.deb` is written to `dist/`. It requires Python 3.10 or later, PyQt6,
+`pkexec`, and `util-linux`. Tools for Windows-media creation and inspection
+(`7zip`, `parted`, `dosfstools`, `ntfs-3g`, `wimtools`, and `grub-pc-bin`)
+are suggested and can be installed separately as needed.
+
+Build an AppImage on x86_64 Debian/Ubuntu Linux with:
+
+```sh
+python3 -m pip install -r packaging/appimage-requirements.txt
+# Install appimagetool from https://github.com/AppImage/AppImageKit/releases
+packaging/build-appimage.sh
+```
+
+The AppImage is written to `dist/`. For a broadly compatible binary, build on
+Ubuntu 22.04 or an older supported Linux release. It bundles the Python GUI
+runtime; the host still needs system utilities such as `lsblk` and `pkexec` for
+USB writing. Pushing a `v*` tag also builds both packages on Ubuntu 22.04 and
+attaches both packages and a source archive to a GitHub release.
+
+Launch the GUI with `winlinusb-burn [IMAGE.iso]` or the command-line interface with
+`winlinusb-burn-cli`.
+
+## Licensing
+
+WinLinUSB-Burn's original code and artwork are licensed under Apache-2.0. The
+AppImage bundles PyQt6 (GPL-3.0-only), Qt 6 (LGPL-3.0), PyQt6-sip
+(BSD-2-Clause), and CPython (PSF license); the `.deb` relies on the equivalent
+system packages. Third-party notices, license texts, and source references are
+included in each package under `usr/share/doc/winlinusb-burn/`. The matching source
+archive is attached to each tagged release.
+
+UEFI:NTFS is downloaded from upstream at runtime and is not bundled in these
+packages. See [third-party notices](./packaging/THIRD_PARTY_NOTICES.md) before
+redistributing that image or changing the bundled dependencies.

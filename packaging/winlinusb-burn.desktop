@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=WinLinUSB-Burn
+Comment=Write Linux and Windows ISO images to USB drives
+Exec=AppRun %F
+Icon=winlinusb-burn
+Terminal=false
+Categories=Utility;
+MimeType=application/x-iso9660-image;
+StartupNotify=true

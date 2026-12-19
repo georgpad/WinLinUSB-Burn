@@ -1,0 +1,57 @@
+name: Linux packages
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: Install build tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y desktop-file-utils python3-pyqt6
+          curl -fL --retry 2 \
+            https://github.com/AppImage/AppImageKit/releases/download/continuous/appimagetool-x86_64.AppImage \
+            -o "$RUNNER_TEMP/appimagetool"
+          chmod 0755 "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+      - name: Build Debian package
+        run: packaging/build-deb.sh
+      - name: Build AppImage
+        run: |
+          python -m pip install -r packaging/appimage-requirements.txt
+          packaging/build-appimage.sh
+      - name: Archive release source
+        run: |
+          VERSION=$(PYTHONPATH=. python -c 'from winlinusb_burn import __version__; print(__version__)')
+          git archive --format=tar.gz --prefix="WinLinUSB-Burn-${VERSION}/" \
+            -o "dist/WinLinUSB-Burn-${VERSION}-source.tar.gz" "$GITHUB_SHA"
+      - name: Validate desktop entry and artifacts
+        run: |
+          desktop-file-validate packaging/winlinusb-burn.desktop
+          file dist/*.deb dist/*.AppImage
+      - name: Upload workflow artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: winlinusb-burn-linux-packages
+          path: dist/*
+          if-no-files-found: error
+      - name: Attach packages to GitHub release
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/*.deb dist/*.AppImage dist/*-source.tar.gz --clobber
