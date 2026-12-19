@@ -9,7 +9,7 @@ command -v "$APPIMAGETOOL" >/dev/null 2>&1 || {
     echo "appimagetool is required (or set APPIMAGETOOL to its path)." >&2
     exit 1
 }
-RUNTIME_REVISION=$("$APPIMAGETOOL" --appimage-version 2>&1 |
+RUNTIME_REVISION=$(APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" --appimage-version 2>&1 |
     sed -n 's|^AppImage runtime version: https://github.com/AppImage/type2-runtime/commit/||p')
 if [ -z "$RUNTIME_REVISION" ]; then
     echo "Could not determine the AppImage type-2 runtime revision from appimagetool." >&2
@@ -63,7 +63,8 @@ chmod 0755 "$APPDIR/AppRun"
 mkdir -p "$OUT"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 \
     "$APPIMAGETOOL" "$APPDIR" "$OUT/WinLinUSB-Burn-${VERSION}-x86_64.AppImage"
-BUILT_RUNTIME_REVISION=$("$OUT/WinLinUSB-Burn-${VERSION}-x86_64.AppImage" --appimage-version 2>&1 |
+BUILT_RUNTIME_REVISION=$(APPIMAGE_EXTRACT_AND_RUN=1 \
+    "$OUT/WinLinUSB-Burn-${VERSION}-x86_64.AppImage" --appimage-version 2>&1 |
     sed -n 's|^AppImage runtime version: https://github.com/AppImage/type2-runtime/commit/||p')
 if [ "$BUILT_RUNTIME_REVISION" != "$RUNTIME_REVISION" ]; then
     echo "AppImage runtime changed during the build; the bundled license references may be inaccurate." >&2
