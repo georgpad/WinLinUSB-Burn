@@ -121,7 +121,9 @@ def _collect_appimage_system_copyrights(app_root: Path, output: Path) -> list[st
 
         owners = []
         for host_path in host_libraries.get(library.name, []):
-            owners = _dpkg_owner(str(Path(host_path).resolve()))
+            owners = _dpkg_owner(host_path)
+            if not owners:
+                owners = _dpkg_owner(str(Path(host_path).resolve()))
             if owners:
                 break
         if owners:
