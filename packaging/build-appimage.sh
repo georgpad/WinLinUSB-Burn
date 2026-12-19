@@ -46,7 +46,7 @@ chmod 0755 "$APPDIR/AppRun"
 
 PROBE="$STAGE/WinLinUSB-Burn-runtime-probe.AppImage"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 "$APPIMAGETOOL" "$APPDIR" "$PROBE"
-RUNTIME_REVISION=$(APPIMAGE_EXTRACT_AND_RUN=1 "$PROBE" --appimage-version 2>&1 |
+RUNTIME_REVISION=$("$PROBE" --appimage-version 2>&1 |
     sed -n 's|^AppImage runtime version: https://github.com/AppImage/type2-runtime/commit/||p')
 if [ -z "$RUNTIME_REVISION" ]; then
     echo "Could not determine the AppImage type-2 runtime revision from the generated probe." >&2
@@ -67,8 +67,7 @@ python3 "$ROOT/packaging/copy_runtime_licenses.py" \
 mkdir -p "$OUT"
 ARCH=x86_64 APPIMAGE_EXTRACT_AND_RUN=1 \
     "$APPIMAGETOOL" "$APPDIR" "$OUT/WinLinUSB-Burn-${VERSION}-x86_64.AppImage"
-BUILT_RUNTIME_REVISION=$(APPIMAGE_EXTRACT_AND_RUN=1 \
-    "$OUT/WinLinUSB-Burn-${VERSION}-x86_64.AppImage" --appimage-version 2>&1 |
+BUILT_RUNTIME_REVISION=$("$OUT/WinLinUSB-Burn-${VERSION}-x86_64.AppImage" --appimage-version 2>&1 |
     sed -n 's|^AppImage runtime version: https://github.com/AppImage/type2-runtime/commit/||p')
 if [ "$BUILT_RUNTIME_REVISION" != "$RUNTIME_REVISION" ]; then
     echo "AppImage runtime changed during the build; the bundled license references may be inaccurate." >&2
