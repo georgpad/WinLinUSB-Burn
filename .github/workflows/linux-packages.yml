@@ -29,8 +29,8 @@ jobs:
   validate:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.10"
       - name: Check Python syntax
@@ -44,7 +44,7 @@ jobs:
     outputs:
       release_as: ${{ steps.version.outputs.release_as }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: main
           fetch-depth: 0
@@ -107,7 +107,7 @@ jobs:
       release_created: ${{ steps.release_please.outputs.release_created }}
       tag_name: ${{ steps.release_please.outputs.tag_name }}
     steps:
-      - uses: googleapis/release-please-action@v4
+      - uses: googleapis/release-please-action@v5
         id: release_please
         with:
           config-file: .release-please-config.json
@@ -124,14 +124,15 @@ jobs:
       needs.validate.result == 'success' &&
       (
         (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+        github.event_name == 'pull_request' ||
         needs.release.outputs.release_created == 'true'
       )
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.release.outputs.tag_name || github.ref }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.10"
       - name: Install build tools
@@ -145,7 +146,7 @@ jobs:
           desktop-file-validate packaging/winlinusb-burn.desktop
           dpkg-deb --info dist/*.deb
       - name: Upload Debian package
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: winlinusb-burn-deb
           path: dist/*.deb
@@ -160,14 +161,15 @@ jobs:
       needs.validate.result == 'success' &&
       (
         (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
+        github.event_name == 'pull_request' ||
         needs.release.outputs.release_created == 'true'
       )
     runs-on: ubuntu-22.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           ref: ${{ needs.release.outputs.tag_name || github.ref }}
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.10"
       - name: Install build tools
@@ -193,7 +195,7 @@ jobs:
           desktop-file-validate packaging/winlinusb-burn.desktop
           file dist/*.AppImage
       - name: Upload AppImage and source
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: winlinusb-burn-appimage
           path: |
@@ -212,6 +214,7 @@ jobs:
         (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')) ||
         needs.release.outputs.release_created == 'true'
       ) &&
+      github.event_name != 'pull_request' &&
       needs.build_deb.result == 'success' &&
       needs.build_appimage.result == 'success'
     runs-on: ubuntu-24.04
@@ -219,7 +222,7 @@ jobs:
       contents: write
     steps:
       - name: Download release assets
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           pattern: winlinusb-burn-*
           path: dist
