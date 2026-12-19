@@ -13,7 +13,7 @@ on:
   workflow_dispatch:
     inputs:
       bump:
-        description: "Force a SemVer bump, or auto-detect from Conventional Commits"
+        description: "Override the version for a release triggered by commit history"
         type: choice
         default: auto
         options:
