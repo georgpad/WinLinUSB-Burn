@@ -2,6 +2,10 @@
 
 WinLinUSB-Burn creates bootable USB drives from Linux and Windows ISO images.
 
+## Application preview
+
+![WinLinUSB-Burn application interface](./docs/images/winlinusb-burn-preview.png)
+
 ## Linux packages
 
 Build a Debian package with:
