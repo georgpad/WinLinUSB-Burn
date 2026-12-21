@@ -30,7 +30,7 @@ from .protocol import (
     Job,
     Reporter,
 )
-from .unattend import generate_autounattend
+from .unattend import generate_autounattend, needs_windows_pe_pass
 from .utils import (
     FAT32_MAX_FILE,
     human_size,
@@ -118,6 +118,16 @@ def plan_copy(src_root: str, filesystem: str) -> CopyPlan:
 # ---------------------------------------------------------------- copying
 
 
+def _write_all(fh, data: bytes | bytearray | memoryview) -> None:
+    """Write the entire buffer to an unbuffered stream, handling short writes."""
+    view = memoryview(data)
+    while view:
+        written = fh.write(view)
+        if not written:
+            raise OSError("Short write (0 bytes written)")
+        view = view[written:]
+
+
 def copy_tree(src_root: str, dst_root: str, plan: CopyPlan, reporter: Reporter, done_offset: int = 0) -> int:
     """Copy planned files with byte-accurate progress. Returns bytes copied."""
     for d in plan.dirs:
@@ -136,7 +146,7 @@ def copy_tree(src_root: str, dst_root: str, plan: CopyPlan, reporter: Reporter, 
                 buf = fi.read(COPY_CHUNK)
                 if not buf:
                     break
-                fo.write(buf)
+                _write_all(fo, buf)
                 done += len(buf)
                 since_sync += len(buf)
                 if since_sync >= FSYNC_EVERY:
@@ -260,7 +270,7 @@ def partition_and_format(job: Job, dev_size: int, reporter: Reporter, uefi_img_s
         wait_for_node(part2)
         reporter.log("Writing UEFI:NTFS boot partition")
         with open(job.uefi_ntfs_image, "rb") as src, open(part2, "r+b", buffering=0) as dst:
-            dst.write(src.read())
+            _write_all(dst, src.read())
             os.fsync(dst.fileno())
     settle(reporter)
     unmount_device(device, reporter)
@@ -277,14 +287,27 @@ class _Mount:
     def __enter__(self) -> str:
         candidates = []
         if self.fs == FS_NTFS:
-            candidates = [("ntfs3", ()), ("ntfs-3g", ()), (None, ())]
+            candidates = [
+                ("ntfs-3g", ("windows_names",)),
+                ("ntfs-3g", ()),
+                ("ntfs3", ("windows_names", "iocharset=utf8")),
+                ("ntfs3", ()),
+                (None, ()),
+            ]
         elif self.fs == FS_FAT32:
             candidates = [("vfat", ("utf8",)), ("vfat", ())]
         else:
             candidates = [("exfat", ())]
         last: Optional[Exception] = None
         for fstype, opts in candidates:
-            cm = temp_mount(self.part, options=opts, fstype=fstype, reporter=self.reporter, name="usb")
+            cm = temp_mount(
+                self.part,
+                options=opts,
+                fstype=fstype,
+                reporter=self.reporter,
+                name="usb",
+                strict_unmount=True,
+            )
             try:
                 mnt = cm.__enter__()
             except AppError as exc:
@@ -417,13 +440,22 @@ def write_extracted(job: Job, dev_size: int, reporter: Reporter, arches: Optiona
                 split_wim(os.path.join(iso_mnt, plan.split_wim), dst, reporter, done, plan.total)
 
             if windows and job.windows.any_enabled():
-                reporter.phase("customizing", "Writing autounattend.xml (Windows customisation)...")
+                reporter.phase("customizing", "Writing Windows customisation answer file...")
                 xml = generate_autounattend(job.windows, arches or ["amd64"])
-                existing = [n for n in os.listdir(usb_mnt) if n.lower() == "autounattend.xml"]
-                for n in existing:
-                    reporter.log(f"Replacing existing {n} from the ISO", level="warning")
-                    os.remove(os.path.join(usb_mnt, n))
-                with open(os.path.join(usb_mnt, "autounattend.xml"), "w", encoding="utf-8", newline="\r\n") as fh:
+                if needs_windows_pe_pass(job.windows):
+                    existing = [n for n in os.listdir(usb_mnt) if n.lower() == "autounattend.xml"]
+                    for n in existing:
+                        reporter.log(f"Replacing existing {n} from the ISO", level="warning")
+                        os.remove(os.path.join(usb_mnt, n))
+                    target_xml = os.path.join(usb_mnt, "autounattend.xml")
+                    reporter.log("Writing autounattend.xml to USB root")
+                else:
+                    sources_dir = lower.get("sources", "sources")
+                    panther_dir = os.path.join(usb_mnt, sources_dir, "$OEM$", "$$", "Panther")
+                    os.makedirs(panther_dir, exist_ok=True)
+                    target_xml = os.path.join(panther_dir, "unattend.xml")
+                    reporter.log(f"Writing unattend.xml to {sources_dir}/$OEM$/$$/Panther/unattend.xml")
+                with open(target_xml, "w", encoding="utf-8", newline="\r\n") as fh:
                     fh.write(xml)
 
             if windows and job.scheme == SCHEME_MBR and job.legacy_bios:

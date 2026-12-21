@@ -204,6 +204,7 @@ def temp_mount(
     fstype: Optional[str] = None,
     reporter: Optional[Reporter] = None,
     name: str = "mnt",
+    strict_unmount: bool = False,
 ) -> Iterator[str]:
     """Mount *source* on a private temporary directory; always clean up."""
     os.makedirs(RUN_DIR, mode=0o700, exist_ok=True)
@@ -219,16 +220,30 @@ def temp_mount(
     except BaseException:
         os.rmdir(mnt)
         raise
+    body_failed = False
     try:
         yield mnt
+    except BaseException:
+        body_failed = True
+        raise
     finally:
-        for attempt in range(5):
-            res = subprocess.run(["umount", mnt], capture_output=True)
+        umount = which("umount") or "umount"
+        last_res = None
+        unmounted = False
+        for attempt in range(8):
+            res = subprocess.run([umount, mnt], capture_output=True, text=True)
             if res.returncode == 0:
+                unmounted = True
                 break
-            time.sleep(0.5 * (attempt + 1))
-        else:
-            subprocess.run(["umount", "-l", mnt], capture_output=True)
+            last_res = res
+            time.sleep(min(0.5 * (attempt + 1), 2.0))
+        if not unmounted:
+            detail = ""
+            if last_res is not None:
+                detail = (last_res.stderr or last_res.stdout or "").strip() or f"exit code {last_res.returncode}"
+            if strict_unmount and not body_failed:
+                raise AppError("UNMOUNT_FAILED", f"Could not cleanly unmount {mnt}: {detail}")
+            subprocess.run([umount, "-l", mnt], capture_output=True, text=True)
         try:
             os.rmdir(mnt)
         except OSError:
